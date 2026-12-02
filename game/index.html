@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NEON BREAKOUT — six levels, multi-ball, bomb bricks, boss CORE</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#070812; overflow:hidden; font-family:'Segoe UI',system-ui,sans-serif; }
+  #wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:10px; padding:10px; }
+  canvas {
+    background:#070812;
+    border:2px solid #2b3f77; border-radius:10px;
+    box-shadow:0 0 34px rgba(57,194,255,.25), inset 0 0 60px rgba(0,0,0,.55);
+    touch-action:none; max-width:97vw; max-height:88vh;
+  }
+  #hint { color:#5f74a8; font-size:12.5px; letter-spacing:.08em; text-align:center; }
+  #hint span { color:#9fc6ff; }
+  /* Screenshot mode (?shot=N): the canvas fills the frame edge-to-edge so a
+     1024×640 capture is exactly the game, no page chrome. */
+  body.shot #wrap { padding:0; gap:0; }
+  body.shot canvas { border:none; border-radius:0; box-shadow:none; max-width:none; max-height:none; }
+  body.shot #hint { display:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1024" height="640"></canvas>
+  <div id="hint"><span>← →</span> / mouse / touch to move &nbsp;·&nbsp; <span>click / space</span> launch &nbsp;·&nbsp; <span>P</span> pause &nbsp;·&nbsp; <span>M</span> mute</div>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
