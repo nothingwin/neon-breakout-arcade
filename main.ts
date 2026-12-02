@@ -13,7 +13,7 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -50,6 +50,72 @@ try {
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
 }
+
+// ---- build info: this entrypoint's own hand-in note ----
+// The dossier is the judge's summary; this is ours. Alongside it, main.ts writes
+// build-info.json into the output: the game's name, how many files the shipped
+// game tree really has, their total size in bytes, and the screenshot names in
+// cover order. Every number is measured from the files beside this entrypoint
+// at run time, so the note can never drift from what was actually handed in.
+function collectTreeStats(root: string): { files: number; bytes: number } {
+  let files = 0;
+  let bytes = 0;
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile()) {
+        files += 1;
+        bytes += lstatSync(path).size;
+      }
+    }
+  };
+  walk(root);
+  return { files, bytes };
+}
+
+const gameSource = join(here, 'game');
+if (!existsSync(gameSource)) {
+  console.error(`build-info: the game folder is missing beside main.ts (${gameSource}); nothing to summarise`);
+  process.exit(1);
+}
+const gameStats = collectTreeStats(gameSource);
+
+// Every JavaScript module in the shipped tree, with its size and line count:
+// the outline a reader needs to see how the game is put together.
+function moduleBreakdown(root: string): { path: string; bytes: number; lines: number }[] {
+  const modules: { path: string; bytes: number; lines: number }[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile() && entry.name.endsWith('.js')) {
+        const text = readFileSync(path, 'utf8');
+        modules.push({
+          path: path.slice(root.length + 1),
+          bytes: lstatSync(path).size,
+          lines: text === '' ? 0 : text.split('\n').length,
+        });
+      }
+    }
+  };
+  walk(root);
+  return modules.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+const shotsSource = join(here, 'screenshots');
+const shotNames = existsSync(shotsSource)
+  ? readdirSync(shotsSource).filter((name) => !name.startsWith('.')).sort()
+  : [];
+const buildInfo = {
+  game: 'NEON BREAKOUT',
+  game_files: gameStats.files,
+  game_bytes: gameStats.bytes,
+  modules: moduleBreakdown(gameSource),
+  screenshots: shotNames,
+};
+writeFileSync(join(out, 'build-info.json'), `${JSON.stringify(buildInfo, null, 2)}\n`);
+console.log(`build-info: ${buildInfo.game} - ${gameStats.files} game files, ${gameStats.bytes} bytes, ${buildInfo.modules.length} JS modules, ${shotNames.length} screenshots`);
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
